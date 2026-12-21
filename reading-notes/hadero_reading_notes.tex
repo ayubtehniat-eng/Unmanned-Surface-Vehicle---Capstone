@@ -1,0 +1,493 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\definecolor{water}{RGB}{214,230,245}
+\definecolor{warm}{RGB}{252,232,200}
+\definecolor{cold}{RGB}{205,222,242}
+\definecolor{accent}{RGB}{40,110,200}
+\definecolor{bad}{RGB}{200,50,50}
+
+\title{Hadero Lake USV: Read, Analyse, Propose\\[4pt]
+\large Notes on Kalff, Lake Morphology and Morphometry [2]\\ and Ullah \& Abdullah, Autonomous Surveying Boat [13]}
+\author{Tehniyat}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\noindent My supervisor asked us to \emph{read, analyse and propose} for Phase~1 of the
+Hadero Lake USV proposal. These notes do that for the two papers I read:
+reference [2], a lecture handout on Kalff (2002) \emph{Limnology}, Chapter~7, and
+reference [13], Ullah and Abdullah (2014), an autonomous depth-logging boat built at UET Peshawar.
+Section~\ref{sec:read} summarises them, Section~\ref{sec:analyse} looks at them critically,
+Section~\ref{sec:propose} turns them into suggestions for our boat, and
+Section~\ref{sec:view} gives my own view.
+
+\tableofcontents
+
+%======================================================================
+\section{Read}\label{sec:read}
+%======================================================================
+
+\subsection{[2] Kalff, Chapter 7: lake morphology and morphometry}
+
+\paragraph{Main idea.} A bathymetric (depth) map is only the first product. Limnologists turn it
+into a standard set of numbers that explain how a lake mixes, layers, collects sediment and
+supports life. Kalff: surface area, underwater form, depth and shoreline irregularity
+``have a major impact on turbulence, lake stratification, sedimentation and re-suspension,
+and the extent of littoral-zone wetlands''.
+
+\paragraph{Key points.}
+\begin{itemize}
+  \item \textbf{Convention:} $x$ positive east, $y$ positive north, $z$ positive \emph{down}; depth is a positive number.
+  \item \textbf{Every map looks plausible.} Areas that were never sounded can hide holes or hills that the contours smooth over.
+  \item \textbf{Echo sounding does more than depth:} the same echoes can classify sediment, map plants and count fish.
+  \item \textbf{Sparse can still be accurate:} in 1886, 168 lead-line soundings gave Crater Lake's maximum depth within 3\% of a 2000 multibeam survey. Placement matters more than volume.
+  \item \textbf{Map sheets} (Woahink, Lytle, Waldo) show contours plus two \emph{hypsographic curves} (area and volume against depth) and a data box with area, volume, maximum and mean depth.
+\end{itemize}
+
+\paragraph{Reading a contour map.} Contour lines join points of equal depth. Where they crowd
+together the bottom is steep; where they spread apart it is flat (Figure~\ref{fig:contour}).
+Woahink Lake's labels reach 22~m; Lake Lytle's only 3.5~m.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  % plan view
+  \draw[thick] (0,3) ellipse (6 and 1.6);
+  \draw (-0.6,3) ellipse (5 and 1.24);
+  \draw (-1.4,3) ellipse (3.8 and 0.88);
+  \draw (-2.4,3) ellipse (2.4 and 0.48);
+  \draw[accent,dashed,thick] (-6.4,3) -- (6.4,3);
+  \node[left] at (-6.4,3) {\textbf{A}};
+  \node[right] at (6.4,3) {\textbf{B}};
+  \node[above] at (0,4.6) {shoreline (0 m)};
+  \node[fill=white,inner sep=1pt,font=\scriptsize] at (-0.6,4.24) {2 m};
+  \node[fill=white,inner sep=1pt,font=\scriptsize] at (-1.4,3.88) {4 m};
+  \node[fill=white,inner sep=1pt,font=\scriptsize] at (-2.4,3.48) {6 m};
+  \node at (-4.2,3) {$\times$};
+  \draw[gray] (-4.25,2.9) -- (-5.2,1.9);
+  \node[left,font=\scriptsize] at (-5.2,1.9) {deepest point};
+  % guides
+  \foreach \x/\y in {-6/0, -5.6/-0.56, -5.2/-1.12, -4.8/-1.68, 0/-1.68, 2.4/-1.12, 4.4/-0.56, 6/0}
+    \draw[gray!50,densely dotted] (\x,3) -- (\x,\y);
+  % cross-section
+  \fill[water] (-6,0) -- (-5.6,-0.56) -- (-5.2,-1.12) -- (-4.8,-1.68) .. controls (-4.4,-2) .. (-3.8,-1.96) -- (0,-1.68) -- (2.4,-1.12) -- (4.4,-0.56) -- (6,0) -- cycle;
+  \draw (-6,0) -- (-5.6,-0.56) -- (-5.2,-1.12) -- (-4.8,-1.68) .. controls (-4.4,-2) .. (-3.8,-1.96) -- (0,-1.68) -- (2.4,-1.12) -- (4.4,-0.56) -- (6,0);
+  \draw[accent,thick] (-6,0) -- (6,0) node[right,black] {surface};
+  \node[left] at (-6.2,-0.4) {cross-section A--B};
+  \node[below right] at (-6.2,-2.2) {Steep side: contours bunched};
+  \node[below left] at (6.2,-2.2) {Flat side: contours spread out};
+\end{tikzpicture}
+\caption{The same lake seen from above and cut along A--B (example depths).}
+\label{fig:contour}
+\end{figure}
+
+\paragraph{Morphometric numbers.} Table~\ref{tab:morpho} lists what limnologists compute from a map.
+Volume is summed layer by layer between contours:
+\begin{equation}
+V = \sum \left[ A_1 + A_2 + \sqrt{A_1 A_2} \right] \frac{h}{3},
+\end{equation}
+where $A_1$ and $A_2$ are the areas of two neighbouring contours and $h$ is the depth step between them.
+
+\begin{table}[H]
+\centering
+\caption{Standard morphometric quantities from [2].}
+\label{tab:morpho}
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+Quantity & How & What it tells you \\
+\midrule
+Max depth $Z_{max}$ & deepest sounding & headline number \\
+Area $A$ & shoreline polygon & changes with water level each season \\
+Volume $V$ & layer sum (Eq.~1) & water storage \\
+Mean depth $Z_{ave}$ & $V/A$ & ``probably the single most useful'' feature \\
+Depth ratio & $Z_{ave}/Z_{max}$ & 0.33 = cone; above 0.5 = flat-bottomed basin \\
+Volume development $D_V$ & $3Z_{ave}/Z_{max}$ & same idea, scaled so a cone = 1 \\
+Shoreline development $D_L$ & $L/(2\sqrt{\pi A})$ & 1 = circle; higher = more winding shore \\
+Dynamic ratio DSR & $\sqrt{A}/Z_{ave}$ & high = wind stirs up bottom sediment \\
+Hypsographic curves & area, volume vs depth & how much lake bed lies at each depth \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Basin shape.} $D_V$ compares a basin with a cone of the same area and depth
+(Figure~\ref{fig:dv}). Examples in the handout: Monon Lake 0.55 (funnel), Strawberry Reservoir 2.16 (bowl).
+Waldo Lake: area 2{,}463~ha, volume 953.7 million m$^3$, $Z_{max}=128$~m, $Z_{ave}=39$~m, so
+$Z_{ave}/Z_{max}\approx0.30$ and $D_V\approx0.91$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \foreach \ox in {0,5.4,10.8} \draw[accent,thick] (\ox-0.2,0) -- (\ox+4.2,0);
+  % funnel
+  \filldraw[fill=water] (0,0) .. controls (1.3,-0.15) and (1.7,-0.5) .. (2,-2.4) .. controls (2.3,-0.5) and (2.7,-0.15) .. (4,0) -- cycle;
+  \node at (2,-2.9) {\textbf{Funnel-like}, $D_V<1$};
+  \node[font=\scriptsize,align=center] at (2,-3.5) {concave sides, deep hole;\\ most water near the top};
+  % cone
+  \filldraw[fill=water] (5.4,0) -- (7.4,-2.4) -- (9.4,0) -- cycle;
+  \node at (7.4,-2.9) {\textbf{Cone}, $D_V=1$};
+  \node[font=\scriptsize,align=center] at (7.4,-3.5) {straight sides to a point;\\ the reference shape};
+  % bowl
+  \fill[water] (10.8,0) .. controls (10.9,-2.4) and (11.3,-2.4) .. (11.8,-2.4) -- (13.8,-2.4) .. controls (14.3,-2.4) and (14.7,-2.4) .. (14.8,0) -- cycle;
+  \draw[accent,thick] (10.8,0) .. controls (10.9,-2.4) and (11.3,-2.4) .. (11.8,-2.4) -- (13.8,-2.4) .. controls (14.3,-2.4) and (14.7,-2.4) .. (14.8,0);
+  \node at (12.8,-2.9) {\textbf{Bowl}, $D_V>1$};
+  \node[font=\scriptsize,align=center] at (12.8,-3.5) {wide flat bottom; a small level\\ drop uncovers lots of bed};
+  \node[font=\scriptsize\bfseries] at (12.8,-4.2) {Hadero likely sits here};
+\end{tikzpicture}
+\caption{Volume development: three basins with the same width and maximum depth.}
+\label{fig:dv}
+\end{figure}
+
+\paragraph{Wind, fetch and sediment.} Fetch is the distance wind blows over water; longer fetch means
+bigger waves and more mixing. Sediment stirred up in the shallows settles in deeper, calmer areas
+(\emph{sediment focusing}). Reservoirs change along their length (Figure~\ref{fig:res}): only the
+part near the dam behaves like a lake.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \fill[water] (0,0) -- (12,0) -- (12,-3) -- cycle;
+  \draw (0,0) -- (12,-3);
+  \draw[accent,thick] (0,0) -- (12,0);
+  \fill[gray!20] (12,0.4) rectangle (12.5,-3.3);
+  \draw (12,0.4) rectangle (12.5,-3.3);
+  \node[above] at (12.25,0.4) {\textbf{Dam}};
+  \draw[-{Stealth}] (-1.2,0) -- (-0.05,0);
+  \node[above,font=\scriptsize] at (-0.8,0) {river inflow};
+  \draw[gray,dashed] (4,0.5) -- (4,-1); \draw[gray,dashed] (8,0.5) -- (8,-2);
+  \node[above] at (2,0) {\textbf{Riverine}};
+  \node[above] at (6,0) {\textbf{Transition}};
+  \node[above] at (10,0) {\textbf{Lacustrine}};
+  \node[font=\scriptsize,align=center] at (2,-3.6) {narrow, shallow, flowing;\\ muddy, sediment carried in};
+  \node[font=\scriptsize,align=center] at (6,-3.6) {flow slows, water clears;\\ most sediment settles};
+  \node[font=\scriptsize,align=center] at (10,-3.6) {deep and still;\\ lake-like, can stratify};
+\end{tikzpicture}
+\caption{Zones along a reservoir, from river inflow to dam.}
+\label{fig:res}
+\end{figure}
+
+\subsection{[2] Lake ecology}
+
+Shape predicts how a lake works as a habitat (Table~\ref{tab:eco}). Deep lakes layer in summer:
+a warm, wind-mixed top layer (epilimnion), a thin layer where temperature drops fast (thermocline),
+and a cold bottom layer cut off from the air (hypolimnion), where oxygen can run out.
+Shallow, windy lakes mix from top to bottom instead (Figure~\ref{fig:strat}).
+
+\begin{table}[H]
+\centering
+\caption{Morphology--ecology studies quoted in [2].}
+\label{tab:eco}
+\begin{tabularx}{\linewidth}{@{}l L L@{}}
+\toprule
+Study & Finding & Meaning for Hadero \\
+\midrule
+H\aa kanson (1995) & clarity predicted by colour and temperature; key map numbers are mean depth and catchment-to-lake area ratio & our mean depth helps explain water clarity \\
+Fee et al.\ (1996) & surface area $A_0$ is the main control on mixed-layer depth $E_d$; clarity matters only in small lakes & large and shallow, so Hadero may mix fully \\
+Blais \& Kalff (1995) & sediment focusing depends on basin shape & deep spots may silt fastest \\
+Allan et al.\ (1999) & lake area best predicts species richness of invertebrates, fish and diatoms & seasonal area loss may mean habitat loss \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[anchor=west] at (0,0.4) {\textbf{Deep lake in summer: layered}};
+  \fill[warm] (0,0) rectangle (7.2,-1.3);
+  \fill[gray!15] (0,-1.3) rectangle (7.2,-1.9);
+  \fill[cold] (0,-1.9) rectangle (7.2,-4.2);
+  \draw (0,0) rectangle (7.2,-4.2);
+  \node[anchor=west,align=left] at (0.2,-0.65) {\textbf{Epilimnion}: warm,\\ wind-mixed, has oxygen};
+  \node[anchor=west,font=\scriptsize] at (0.2,-1.6) {Thermocline: temperature drops fast};
+  \node[anchor=west,align=left] at (0.2,-2.6) {\textbf{Hypolimnion}: cold, cut off\\ from air; oxygen can run out};
+  \draw[very thick] (6.9,-0.05) -- (6.9,-1.3) .. controls (6.9,-1.7) and (6.1,-1.5) .. (6.1,-1.9) -- (6.1,-4.15);
+  \node[font=\scriptsize,align=right,anchor=east] at (6.0,-3.8) {temperature\\(warm right)};
+  \node[anchor=west] at (8.0,0.4) {\textbf{Shallow, windy lake: mixed}};
+  \fill[cold!60] (8.0,0) rectangle (14.5,-1.6);
+  \draw (8.0,0) rectangle (14.5,-1.6);
+  \draw[-{Stealth}] (8.4,-0.8) arc (180:-90:0.5 and 0.35);
+  \draw[-{Stealth}] (14.1,-0.8) arc (0:270:0.5 and 0.35);
+  \node at (11.25,-0.8) {wind-driven mixing};
+  \node[anchor=west,align=left] at (8.0,-2.4) {Temperature and oxygen are much the\\ same at every depth. Hadero is likely\\ this type; our logs can check it.};
+\end{tikzpicture}
+\caption{Stratified deep lake versus fully mixed shallow lake.}
+\label{fig:strat}
+\end{figure}
+
+\subsection{[13] Ullah \& Abdullah (2014): Autonomous Surveying Boat}
+
+\paragraph{Motivation.} Dams in Pakistan lose capacity to silting. Today depth is measured by hand
+(Section~2 of the paper): a weighted line lowered from a boat, a fishing line with float and sinker,
+or a weight on a tape. Each gives one depth at a time and must be repeated across the dam, which is
+slow and risky.
+
+\paragraph{What they built.} A flat-bottomed boat, $18\times12$~in, made from four 4-inch PVC pipes,
+5.6~kg, total cost \$212.5. An Arduino steers by compass towards GPS setpoints, reads depth at each
+setpoint and writes it to an SD card (Figure~\ref{fig:block}). There is no radio link. Tests were run
+in a swimming pool in Hayatabad, Peshawar.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw,rounded corners=3pt,minimum width=3.6cm,minimum height=1.1cm,align=center},
+  >={Stealth}]
+  \node[box] (gps) at (0,2.2) {\textbf{SKM53 GPS}\\ \scriptsize position, 4.5--10 m};
+  \node[box] (cmp) at (0,0) {\textbf{HMC5883L compass}\\ \scriptsize heading, 1--2$^\circ$};
+  \node[box] (son) at (0,-2.2) {\textbf{RadarSonics 250}\\ \scriptsize depth 0.4--135 m};
+  \node[box,draw=accent,thick,fill=accent!10,minimum height=1.5cm] (ard) at (5.2,0) {\textbf{Arduino}\\ \scriptsize steers to each setpoint,\\ \scriptsize reads depth};
+  \node[box] (mot) at (10.4,2.2) {\textbf{L298N + 12 V motor}\\ \scriptsize propeller, 1.1 A};
+  \node[box] (rud) at (10.4,0) {\textbf{Servo + rudder}\\ \scriptsize steering};
+  \node[box] (sd) at (10.4,-2.2) {\textbf{SD card}\\ \scriptsize log at each setpoint};
+  \node[box] (pwr) at (5.2,-2.9) {\textbf{12 V battery}\\ \scriptsize power board: 5 V, 9 V};
+  \node[box,draw=bad,dashed] (miss) at (10.4,-4.4) {\textbf{Missing: radio link}\\ \scriptsize no live view or remote stop};
+  \draw[->] (gps.east) -- (ard.west); \draw[->] (cmp) -- (ard); \draw[->] (son.east) -- (ard.west);
+  \draw[->] (ard.east) -- (mot.west); \draw[->] (ard) -- (rud); \draw[->] (ard.east) -- (sd.west);
+  \draw[->] (pwr) -- (ard);
+  \draw[bad,dashed] (ard.south east) -- (miss.west);
+\end{tikzpicture}
+\caption{System of the [13] boat: one Arduino reads three sensors, steers and logs.}
+\label{fig:block}
+\end{figure}
+
+\paragraph{Weight budget.} Table~\ref{tab:weight} reproduces the paper's Table~1. It lists weights,
+not prices; the only cost given is the \$212.5 total.
+
+\begin{table}[H]
+\centering
+\caption{Gross weight of the [13] boat (paper's Table 1).}
+\label{tab:weight}
+\begin{tabular}{@{}r l r@{}}
+\toprule
+No. & Component & Weight (g) \\
+\midrule
+1 & 12 V DC battery & 230 \\
+2 & RadarSonics Model250 sonar & 700 \\
+3 & Magnetometer & 4 \\
+4 & Johnson Electric 12 V DC motor & 149.6 \\
+5 & Servo motor & 37.2 \\
+6 & GPS module & 9 \\
+7 & Propeller & 25 \\
+8 & Rudder & 40 \\
+9 & Circuit boards & 30 \\
+10 & PVC pipes & 320 \\
+11 & Plastic thermo foil & 50 \\
+12 & Aluminium foil (row garbled in print) & 3800 \\
+13 & Cardboard & 80 \\
+14 & Miscellaneous & 140 \\
+\midrule
+ & \textbf{Net weight} & \textbf{5615} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Sensors.} Table~\ref{tab:sens} combines the paper's Table~2 with the parts' datasheets.
+
+\begin{table}[H]
+\centering
+\caption{Sensors in [13]: paper figures and datasheet figures.}
+\label{tab:sens}
+\begin{tabularx}{\linewidth}{@{}l L L@{}}
+\toprule
+Sensor & In the paper & From datasheets \\
+\midrule
+RadarSonics Model250 sonar & depth 0.4--135 m, $\pm$0.1 m, 700 g & no datasheet found online \\
+Skylab SKM53 GPS & position, time, track; 4.5--10 m & MediaTek MT3329; 3.0 m CEP; 1 Hz; cold start 36 s; NMEA at 9600 baud; 5 V; discontinued \\
+Honeywell HMC5883L compass & heading, 1--2$^\circ$ & 3-axis magnetometer; $\pm$8 gauss; 12-bit; I$^2$C; up to 160 Hz \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Results.} Depths of 16--18 cm in a shallow pool (Tests 1 and 2) and 3.4--3.8 m in a
+deeper pool (Test 3), logged at 3 to 6 setpoints per test. The authors propose the boat for dam
+capacity and silting surveys, and note that ``further computation is necessary'' to map a dam bed.
+
+%======================================================================
+\section{Analyse}\label{sec:analyse}
+%======================================================================
+
+\subsection{Problems in [13]}
+
+\begin{table}[H]
+\centering
+\caption{Critical reading of [13].}
+\begin{tabularx}{\linewidth}{@{}L L L@{}}
+\toprule
+What the paper reports & Why it is a problem & What we do instead \\
+\midrule
+Depths of 16--18 cm & below the sonar's stated 0.4 m minimum & check our sonar's minimum against Hadero's shallow edges; flag readings below it \\
+Stops 4.5, 9.0, 13.6 m from start & logged coordinates are only 2--4 m apart (Table~\ref{tab:t3}) & measure GPS error separately; report positions with uncertainty \\
+Test 3 depths differ between text (312, 317, 311 cm) and table (346, 345, 359 cm) & unclear which data is real & keep raw logs; generate tables by script \\
+No ground-truth depths & 0.1 m accuracy is not shown & tape-measure pool depths at marked points first \\
+Capacity = length $\times$ width $\times$ average depth & treats the dam as a box; overestimates sloping basins & contour-layer volume, Eq.~(1) from [2] \\
+Depth only at setpoints; no radio & too sparse to map; no live view & continuous logging with ArduPilot and MAVLink telemetry \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{How accurate was the GPS? A check of Table 3}
+
+The paper's Table~3 gives each stop's distance from the start. Subtracting neighbours gives the gap
+the boat was meant to travel. The printed latitude and longitude give a second gap, using about
+111{,}000~m per degree of latitude and 92{,}300~m per degree of longitude at $34^\circ$N.
+
+\begin{table}[H]
+\centering
+\caption{Planned gaps versus GPS gaps in [13], Table 3.}
+\label{tab:t3}
+\begin{tabular}{@{}c c r r r r@{}}
+\toprule
+Test & Stop & From start (m) & Gap, table (m) & Gap, GPS (m) & GPS $-$ table (m) \\
+\midrule
+1 & 1 & 4.50 & 4.50 & -- & -- \\
+1 & 2 & 9.04 & 4.54 & 3.0 & $-1.5$ \\
+1 & 3 & 13.64 & 4.60 & 3.8 & $-0.8$ \\
+\midrule
+2 & 1 & 4.52 & 4.52 & -- & -- \\
+2 & 2 & 9.10 & 4.58 & 4.8 & $+0.2$ \\
+2 & 3 & 14.07 & 4.97 & 3.5 & $-1.5$ \\
+\midrule
+3 & 1 & 5.01 & 5.01 & -- & -- \\
+3 & 2 & 10.25 & 5.24 & 9.7 & $+4.5$ \\
+3 & 3 & 15.52 & 5.27 & 10.9 & $+5.6$ \\
+3 & 4 & 22.67 & 7.15 & 13.9 & $+6.8$ \\
+3 & 5 & 30.01 & 7.34 & 14.9 & $+7.6$ \\
+3 & 6 & 36.94 & 6.93 & 15.2 & $+8.3$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item The planned stops are evenly spaced: about 4.5 m in Tests 1 and 2, about 5 m and then 7 m in Test 3.
+  \item The GPS gaps do not follow that pattern: too short in Tests 1 and 2 (by up to 1.5 m), much too long in Test 3 (by 4.5--8.3 m).
+  \item In Test 1, the first and last stops are 9.1 m apart by the table but only 2.1 m apart by GPS.
+  \item Errors of several metres both ways match the paper's own 4.5--10 m figure. A GPS like this cannot place depth points a few metres apart.
+\end{itemize}
+
+\subsection{What [2] adds to the analysis}
+\begin{itemize}
+  \item A map is only as good as its coverage. [13] has a few points per test; [2] warns that unsounded areas hide features.
+  \item Depth must be referenced to a water level (datum), or two surveys cannot be compared. [13] does not discuss this.
+  \item The useful outputs are morphometric numbers (volume, mean depth, hypsographic curves), not just a list of depths.
+  \item Hadero is likely shallow and wind-mixed. That makes temperature and dissolved oxygen worth logging along with depth, and it means waves matter for a small boat.
+\end{itemize}
+
+%======================================================================
+\section{Propose}\label{sec:propose}
+%======================================================================
+
+\subsection{From [2]: what our survey should produce}
+\begin{enumerate}
+  \item \textbf{A morphometry table and hypsographic curves for each survey.} \emph{Why:} every number comes from the depth grid we already make, and it turns the seasonal question into measurable answers such as ``volume fell by X\%''.
+  \item \textbf{A coverage map beside the depth map}, with areas far from any sounding blanked out. \emph{Why:} it answers [2]'s warning and shows where to add lines next time.
+  \item \textbf{One datum per survey day:} $z$ positive down, depths reduced to a measured water level. \emph{Why:} seasonal differencing only works with the same zero.
+  \item \textbf{10--20 independent check depths at Hadero} (sounding pole or lead line). \emph{Why:} the Crater Lake example shows a few careful soundings are a strong check on accuracy.
+  \item \textbf{Flag false bottoms from weeds:} log sonar confidence and filter sudden shallow jumps. \emph{Why:} Hadero is shallow and vegetated.
+  \item \textbf{Report area shallower than about 1 m} for each season. \emph{Why:} a direct measure of shallow feeding habitat for migratory birds.
+\end{enumerate}
+
+\subsection{From [13]: how to build and test}
+\begin{enumerate}
+  \item \textbf{Weight budget table early}, like [13]'s Table~1. \emph{Why:} it sizes hull and battery; the sonar alone was 700 g there.
+  \item \textbf{A cheap PVC test hull} in the first weeks. \emph{Why:} [13] shows PVC pipes float a 5.6 kg boat; it lets us test sensors while the 3D-printed hulls are designed.
+  \item \textbf{A pool test protocol with ground truth:} marked points, tape-measured depths, GPS logged while still, repeated runs. \emph{Why:} it turns a demo into a measurement with error bars, which [13] lacks.
+  \item \textbf{Continuous logging and telemetry} instead of setpoint-only logging. \emph{Why:} dense lines are needed for a map, and a live link allows monitoring and a remote stop.
+\end{enumerate}
+
+\subsection{Pixhawk-compatible components}
+
+Each row replaces or adds to a part of [13]. List prices in US dollars as of December 2026,
+before shipping and import duty.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Suggested parts for our Pixhawk/ArduPilot boat.}
+\label{tab:parts}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{2.4cm} L L r@{}}
+\toprule
+Role & Part & Key numbers & Pixhawk fit & Price \\
+\midrule
+GPS + compass & Holybro M10 GPS & u-blox M10; 4 constellations; 2.0 m CEP; up to 10 Hz; IST8310 compass; 32 g & GPS port (10-pin JST-GH); auto-detected & \$43.99 \\
+High accuracy & Holybro H-RTK F9P & dual-band L1/L2; centimetre-level RTK; up to 8 Hz & GPS port; corrections via telemetry & to quote \\
+Depth & Blue Robotics Ping2 & 115 kHz, 25$^\circ$ beam; 0.3--100 m; 0.5\% of range & native driver, \texttt{RNGFND1\_TYPE = 23} & $\approx$\$460 \\
+Water temperature & Blue Robotics Celsius (TSYS01) & $\pm$0.1$^\circ$C from $-5$ to 50$^\circ$C; I$^2$C & native, \texttt{TEMP1\_TYPE = 1} & \$76.00 \\
+Dissolved oxygen & Atlas Scientific EZO-DO kit & 0.01--100+ mg/L; $\pm$0.05 mg/L; 1 reading/s; UART/I$^2$C & no built-in driver: Lua script or companion computer & \$344.99 \\
+Telemetry & Holybro SiK Radio V3 & 433/915 MHz; $>$300 m stock, km with better antenna; 100 mW & TELEM port; MAVLink & \$58.99 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Compass setup}
+The compass tells the boat which way it points; GPS alone gives direction only while moving.
+\begin{itemize}
+  \item \textbf{Placement:} on a mast, away from motors, batteries and steel; twist power wires together.
+  \item \textbf{Calibration:} ArduPilot onboard calibration, rotating the boat through all sides; Large Vehicle MagCal if the boat is too big to rotate.
+  \item \textbf{Motor interference:} measured with the motor running and subtracted.
+  \item \textbf{Tilt:} the Pixhawk IMU corrects heading for roll and pitch on waves; [13] had no IMU.
+  \item \textbf{Declination:} ArduPilot converts magnetic to true north from the GPS position.
+\end{itemize}
+
+%======================================================================
+\section{My view}\label{sec:view}
+%======================================================================
+
+\subsection{What I think}
+\begin{itemize}
+  \item {[13]} is a useful local starting point: it shows a low-cost autonomous depth boat can be built in Pakistan for about \$212.5. Its component table is a good base for our own parts list and budget.
+  \item Reading Table~3 of [13], the setpoints are about 4.5~m apart in Tests 1 and 2, and about 5~m and then 7~m apart in Test 3. The GPS coordinates do not show these gaps, so the cheap GPS could not tell one stop from the next. Position accuracy is the weak point.
+  \item The compass matters as much as the GPS for our build. It tells the boat which way it is pointing, and it only works well if it is placed away from the motor and battery and calibrated.
+  \item {[2]} showed me that a depth map is more than a picture: from it we can measure volume, mean depth and shape, and see how the lake changes between seasons.
+  \item I see Phase~1 as research and building each subsystem and testing it on its own. Testing the whole boat in the Habib pool comes in Phase~2.
+\end{itemize}
+
+\subsection{What I suggest}
+\begin{itemize}
+  \item Every part we choose must be Pixhawk/ArduPilot compatible, and for each one we should write down why we chose it and its numbers: range, accuracy, update rate, voltage and price (Table~\ref{tab:parts}).
+  \item Replace the [13] sensors with modern ones: a GNSS module with a built-in compass (about 2~m instead of 4.5--10~m, and 10 updates a second instead of 1), and the Ping2 echosounder, which ArduPilot reads directly.
+  \item Measure accuracy against known marks: tape-measured depths and fixed, measured positions, so our results have real error values, which [13] does not have.
+  \item Use [13]'s component and weight table as a checklist for our budget, swapping in the Pixhawk-compatible parts.
+\end{itemize}
+
+\subsection{The task I would like}
+I would like to work on \textbf{navigation} (GPS and compass) and \textbf{oxygen sensing}.
+\begin{itemize}
+  \item \textbf{Navigation:} my reading of [13]'s Table~3 shows that position error is the main weakness of a low-cost survey boat. I would set up, calibrate and test the GPS and compass on the Pixhawk and measure their accuracy.
+  \item \textbf{Oxygen sensing:} dissolved oxygen is one of the two sensing items in my supervisor's plan, and [2] links lake shape and mixing to oxygen. The DO sensor has no built-in ArduPilot driver, so connecting it to the Pixhawk is a clear task of its own.
+\end{itemize}
+
+%======================================================================
+\section*{References}
+\addcontentsline{toc}{section}{References}
+%======================================================================
+\begin{enumerate}[label={[\arabic*]},leftmargin=*]
+  \item[{[2]}] Kalff, J. (2002). \emph{Limnology: Inland Water Ecosystems}, Ch.~7, pp.~85--93. Lecture handout ``Lake Morphology and Morphometry''.
+  \item[{[13]}] Ullah, A. \& Abdullah (2014). Autonomous Surveying Boat. Institute of Mechatronics Engineering, UET Peshawar. arXiv:1408.6271.
+  \item[{}] Holybro M10 GPS: \url{https://holybro.com/products/m10-gps}
+  \item[{}] Holybro H-RTK F9P specification sheet, V1.0.
+  \item[{}] Holybro SiK Telemetry Radio V3: \url{https://holybro.com/products/sik-telemetry-radio-v3}
+  \item[{}] Blue Robotics Ping2 sonar: \url{https://bluerobotics.com/store/sonars/echosounders/ping-sonar-r2-rp}
+  \item[{}] ArduPilot, Temperature Sensors: \url{https://ardupilot.org/rover/docs/common-temperature-sensor.html}
+  \item[{}] ArduPilot, Compass Calibration: \url{https://ardupilot.org/rover/docs/common-compass-calibration-in-mission-planner.html}
+  \item[{}] Atlas Scientific EZO-DO: \url{https://atlas-scientific.com/circuits/ezo-dissolved-oxygen-circuit/}
+  \item[{}] Skylab SKM53 datasheet (via Altronics); Honeywell HMC5883L datasheet.
+\end{enumerate}
+
+\end{document}
