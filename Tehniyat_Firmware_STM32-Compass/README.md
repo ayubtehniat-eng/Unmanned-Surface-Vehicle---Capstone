@@ -33,8 +33,8 @@ Close the plot before flashing, because both use the same cable.
 
 Press the blue button. Turn the board in a flat circle, then keep turning while tilting it about 45-50 degrees each way. All LEDs on means it is saved. Only the two red LEDs means it was not turned enough. Until then it uses starting offsets measured on **Tehniyat's board**, so any other board must be calibrated first.
 
-## Status (28 Dec 2026)
+## Status (29 Dec 2026)
 
 - Checked against a phone at 81 and 350 degrees: the board gives about 87 and 357.
-- The tilt correction was fixed using logged readings. It still needs a check on the board.
-- Still to do: compare four directions with a phone, and calibrate again once it is mounted on the boat.
+- Tilt correction checked on the board: at 55 to 80 degrees of tilt, the heading stayed within about 10 degrees of its flat value.
+- Still to do: calibrate once it is mounted on the boat. It currently runs on the starting offsets.
