@@ -8,6 +8,7 @@ Final year project: a low-cost unmanned surface vessel (drone boat) for bathymet
 |---|---|---|
 | `proposal/USV_Hadero-Lake-Bathymetry_Proposal.pdf` | The project proposal, "An Unmanned Surface Vehicle for Bathymetric Mapping of Hadero Lake" | Project team |
 | `Tehniyat_Firmware_STM32-Compass/` | STM32 code for the compass (heading) | Tehniyat |
+| `Tehniyat_Firmware_STM32-GPS-Compass/` | STM32 code for GPS and both compasses, with the live dashboard | Tehniyat |
 | `Tehniyat_Literature-Review_Kalff-Lake-Morphometry_Ullah2014-USV/` | Literature review by Tehniyat | Tehniyat |
 | `Tehniyat_Literature-Review_Kalff-Lake-Morphometry_Ullah2014-USV/Tehniyat_LitReview_Kalff-Lake-Morphometry_Ullah2014-USV_Read-Analyse-Propose.tex` | LaTeX source of the review | Tehniyat |
 | `Tehniyat_Literature-Review_Kalff-Lake-Morphometry_Ullah2014-USV/Tehniyat_LitReview_Kalff-Lake-Morphometry_Ullah2014-USV_Read-Analyse-Propose.pdf` | Compiled PDF of the review | Tehniyat |

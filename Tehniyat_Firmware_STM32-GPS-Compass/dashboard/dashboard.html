@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Boat GPS dashboard</title>
+<meta name="claude:search" content="A GPS dashboard for a small boat project. It shows recorded or live readings as a track in metres, a sky map of satellites, signal strength bars and graphs over time, with sliders for time range, replay, smoothing and quality.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--dim:light-dark(#666,#9c9c9c);--grid:light-dark(#e6e6e6,#333);--blue:light-dark(#257de0,#338ced);--orange:light-dark(#f47230,#e76624);--north:#d92d20;--soft:light-dark(#f4f6f8,#242424)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font-size:24px;margin:0;flex:1 1 200px}h2{font-size:17px;margin:0}
+p{margin:2px 0 6px;color:var(--dim);font-size:13px}
+#status{font-weight:600;margin:10px 0}
+#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:8px;margin:12px 0}
+#tiles div{background:var(--soft);border-radius:8px;padding:8px 12px}
+#tiles b{display:block;font-size:19px;font-variant-numeric:tabular-nums}#tiles span{font-size:13px;color:var(--dim)}
+#controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 24px;background:var(--soft);border-radius:8px;padding:12px;margin-bottom:18px}
+label{display:block;font-size:13px}label output{float:right;font-weight:600}
+input[type=range]{width:100%;accent-color:var(--blue);height:26px;margin:0}
+button,select{font:inherit;padding:7px 12px;border:1px solid var(--grid);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:24px}
+svg{display:block;width:100%;touch-action:none}
+svg text{fill:var(--dim);font-size:12px}svg .k{fill:var(--ink)}
+.g{stroke:var(--grid)}.line{fill:none;stroke:var(--blue);stroke-width:2;stroke-linejoin:round}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 9px;border-radius:6px;font-size:13px;white-space:pre;display:none;z-index:2}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%}td,th{text-align:right;padding:3px 8px;border-bottom:1px solid var(--grid)}
+#places{margin:14px 0}#compare b{font-weight:650}#compare tr>:first-child{text-align:left}[hidden]{display:none!important}
+.scroll{overflow-x:auto}h3{font-size:15px;margin:0}#compass{margin:18px 0 26px}.head{align-items:baseline;gap:14px;margin-bottom:8px}#cstate{font-size:14px;font-weight:600}.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}#gpshead{margin:0 0 8px}input[type=number]{font:inherit;font-size:16px;width:120px;padding:7px;border:1px solid var(--grid);border-radius:8px;background:var(--bg);color:var(--ink)}#pairs td{height:26px}.big{font-size:30px!important;font-weight:700}
+details{margin-top:20px}@media(min-width:720px){.wide{grid-column:span 2}}
+</style></head><body><main>
+<header><h1>Boat GPS and compass</h1>
+<select id="source" aria-label="Data to show"><option value="">Live from the module</option></select>
+<button id="live">Pause</button><button id="play">Replay</button></header>
+<div id="status" role="status">Connecting…</div>
+<section id="places" hidden><h2>Places compared</h2><p>Spread is how far readings stray from their average (RMS). It shows how steady the position is, not how correct.</p><table id="compare"></table></section>
+<div id="tiles"></div>
+<section id="walk"><div class="row head"><h2>Walk to a point</h2></div>
+<div class="grid g3">
+<div><h3>Target</h3><p>Metres from where you are now. Use minus for west or south.</p>
+<form id="wform" class="row"><label>East, e (m)<br><input id="we" type="number" step="0.5" min="-500" max="500" required></label><label>North, n (m)<br><input id="wn" type="number" step="0.5" min="-500" max="500" required></label><button>Set target</button></form>
+<p>Or stand on a spot, mark it, walk away and let the page bring you back.</p>
+<div class="row"><button type="button" id="whereiam">Mark this spot</button><button type="button" id="wclear">Clear</button></div>
+<label style="display:block;margin-top:12px">Steer with <select id="wcomp"><option value="board">Board's compass (LD3 is the front)</option><option value="mod">GPS module's compass</option></select></label>
+<label style="display:block;margin-top:12px">Arrived when closer than <output id="o-wr"></output><input id="wr" type="range" min="2" max="10" step="0.5" value="3"></label></div>
+<div><h3 id="wsay" role="status" style="font-size:24px">Set a target to start</h3><p id="wnote"></p><svg id="warrow"></svg></div>
+<div><h3>Map, north at the top</h3><p id="wnums"></p><svg id="wmap"></svg></div>
+</div></section>
+<section id="compass"><div class="row head"><h2>Compass</h2><select id="which" aria-label="Which compass to show"><option value="mod">GPS module's compass (test)</option><option value="board">Board's compass</option></select><span id="cstate" role="status">Connecting…</span></div>
+<div id="modview"><div class="grid g3">
+<div><h3>GPS module's direction</h3><p id="mdirtext"></p><svg id="mdial"></svg></div>
+<div><h3>Turn test</h3><p>Lay the module flat, press Start, and turn it slowly all the way round once.</p><div class="row"><button id="mstart">Start the turn test</button></div><p id="mverdict"></p></div>
+<div><h3>Field, across the module</h3><p>One flat turn should draw a circle.</p><svg id="mfield"></svg></div>
+</div><div style="margin-top:14px"><h3>Last minute</h3><p>Turning the module flat should swing X and Y. Z should stay nearly the same.</p><svg id="mtime"></svg></div></div>
+<div id="boardview">
+<div class="grid g3">
+<div><h3>Heading</h3><p>Red needle: magnetic north. Blue mark: where the LD3 side points.</p><svg id="dial"></svg></div>
+<div><h3>Tilt</h3><p id="tilttext">Level when the dot is in the middle.</p><svg id="level"></svg></div>
+<div><h3>Magnetic field, seen from above</h3><p>Turn the board flat all the way round: a circle centred on the cross is good.</p><svg id="field"></svg></div>
+</div>
+<div class="grid" style="margin-top:14px">
+<div><h3>Last minute</h3><p>Turn or tilt the board. Field strength should stay nearly constant.</p><svg id="ctime"></svg></div>
+<div><h3>Compare with your phone</h3><p>Lay the phone along the board, away from metal, with true north turned off in its compass settings.</p>
+<form id="phone" class="row"><label>Phone reads (°)<br><input id="deg" type="number" min="0" max="360" step="1" inputmode="numeric" required></label><button>Compare</button><button type="button" id="clear">Clear</button></form>
+<p id="verdict"></p><table id="pairs"></table></div>
+</div></div></section>
+<h2 id="gpshead">GPS</h2>
+<div id="controls">
+<label>Show the last <output id="o-win"></output><input id="win" type="range" min="0" max="7" value="7"></label>
+<label>Go back in time <output id="o-at"></output><input id="at" type="range" min="0" max="1" value="1"></label>
+<label>Smoothing <output id="o-smooth"></output><input id="smooth" type="range" min="1" max="60" value="1"></label>
+<label>Hide positions with HDOP above <output id="o-hdop"></output><input id="hdop" type="range" min="1" max="20" step="0.5" value="20"></label>
+<label>Good signal is above <output id="o-db"></output><input id="db" type="range" min="15" max="45" value="30"></label>
+</div>
+<div class="grid">
+<section><h2>Track</h2><p id="spread"></p><svg id="track"></svg></section>
+<section><h2>Satellites in the sky</h2><p>Centre is straight up, the edge is the horizon. Filled means good signal. G = GPS, E = Galileo, B = BeiDou, Q = QZSS, S = SBAS (correction satellites). Point at a dot for its name. Shows the latest reading.</p><svg id="sky"></svg></section>
+<section><h2>Signal strength</h2><p>dB-Hz. Every 3 dB is twice the power. Shows the latest reading.</p><svg id="bars"></svg></section>
+<section class="wide"><h2>Over time</h2><p>Point at a graph to read all of them at that moment.</p><svg id="time"></svg></section>
+</div>
+<details><summary>Latest readings as a table</summary><div class="scroll"><table id="table"></table></div></details>
+</main><div id="tip"></div>
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const T=0,LAT=1,LON=2,ALT=3,SPD=4,USED=5,HDOP=6,HEAD=7, WIN=[0.5,1,2,5,10,30,60,1e9];
+const HOSTED=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);let places=[],oldSats=false,saved=0;   // HOSTED: a saved copy, with its data in readings.json
+let live=[],run='',sats=[],trouble='',old=null,frozen=null,follow=true,timer=0,shown=[],hover=null;
+const clock=t=>new Date(t*1000).toLocaleTimeString(), f=(v,d,u='')=>v==null?'–':v.toFixed(d)+u;
+const all=()=>old||frozen||live;
+
+// Metres from a reference point. Arc = radius x angle; M, N are the WGS84 radii (same as plot_gps.py).
+function metres(lat,lon,la0,lo0){const r=Math.PI/180,a=6378137,e2=0.00669437999014,w=1-e2*Math.sin(la0*r)**2;
+ return[a/Math.sqrt(w)*Math.cos(la0*r)*(lon-lo0)*r,a*(1-e2)/w**1.5*(lat-la0)*r]}
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+function step(span,n){const p=10**Math.floor(Math.log10(span/n));return[1,2,5,10].map(k=>k*p).find(s=>span/s<=n)}
+const dec=s=>Math.max(0,-Math.floor(Math.log10(s)+1e-9));
+
+function select(){                      // apply the sliders
+ const d=all(),end=follow?d.length-1:Math.min(+$('at').value,d.length-1);if(end<0)return[];
+ const from=d[end][T]-WIN[$('win').value]*60;let i=end;while(i>0&&d[i-1][T]>=from)i--;
+ return d.slice(i,end+1)}
+function track(rows){
+ const el=$('track'),W=el.clientWidth,H=Math.min(W,440),lim=+$('hdop').value,n=+$('smooth').value;
+ el.style.height=H+'px';
+ const ok=rows.filter(r=>r[LAT]!=null&&(lim>=20||r[HDOP]<=lim));shown=[];
+ if(!ok.length){$('spread').textContent='';el.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">${rows.some(r=>r[LAT]!=null)?'All positions are hidden by the HDOP slider':'Waiting for a position'}</text>`;return}
+ const la=mean(ok.map(r=>r[LAT])),lo=mean(ok.map(r=>r[LON]));let xy=ok.map(r=>metres(r[LAT],r[LON],la,lo));
+ if(n>1){let sx=0,sy=0;xy=xy.map((p,i)=>{sx+=p[0];sy+=p[1];if(i>=n){sx-=xy[i-n][0];sy-=xy[i-n][1]}const k=Math.min(n,i+1);return[sx/k,sy/k]})}
+ const cx=mean(xy.map(p=>p[0])),cy=mean(xy.map(p=>p[1])),rms=Math.sqrt(mean(xy.map(p=>(p[0]-cx)**2+(p[1]-cy)**2)));
+ $('spread').textContent=`Metres from the average position. Dashed circle: RMS spread ${rms.toFixed(1)} m, over ${ok.length} readings.`;
+ let R=1.12*Math.max(3,rms,...xy.map(p=>Math.hypot(...p))),k=(H/2-18)/R,X=x=>W/2+x*k,Y=y=>H/2-y*k,s=step(2*R,8),out='';
+ const RX=W/2/k;
+ for(let v=-Math.floor(RX/s)*s;v<=RX;v+=s)out+=`<line class="g" x1="${X(v)}" x2="${X(v)}" y1="0" y2="${H-18}"/>`+(X(v)>40&&X(v)<W-30?`<text x="${X(v)}" y="${H-4}" text-anchor="middle">${v.toFixed(dec(s))}</text>`:'');
+ for(let v=-Math.floor(R/s)*s;v<=R;v+=s)out+=`<line class="g" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="2" y="${Y(v)-3}">${v.toFixed(dec(s))}</text>`;
+ out+=`<text class="k" x="${W-4}" y="${H-22}" text-anchor="end">east (m) →</text><text class="k" x="${W-4}" y="14" text-anchor="end">↑ north (m)</text>`;
+ out+=`<circle cx="${X(cx)}" cy="${Y(cy)}" r="${rms*k}" fill="none" stroke="var(--dim)" stroke-dasharray="5 4"/>`;
+ out+=`<polyline class="line" style="stroke-width:1.5" points="${xy.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
+ const q=xy[xy.length-1],h=ok[ok.length-1][HEAD],px=X(q[0]),py=Y(q[1]);
+ if(h!=null)out+=`<path d="M0-24L7-8H-7Z" fill="var(--orange)" transform="translate(${px} ${py}) rotate(${h})"/>`;
+ out+=`<circle cx="${px}" cy="${py}" r="7" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`;
+ el.innerHTML=out;shown=ok.map((r,i)=>({r,x:X(xy[i][0]),y:Y(xy[i][1]),e:xy[i][0],n:xy[i][1]}))}
+function sky(){
+ const el=$('sky'),W=el.clientWidth,H=Math.min(W,380),R=H/2-22,c=W/2,m=H/2,lim=+$('db').value;el.style.height=H+'px';
+ let o='';for(const e of[0,30,60])o+=`<circle class="g" fill="none" cx="${c}" cy="${m}" r="${R*(1-e/90)}"/><text x="${c+3}" y="${m-R*(1-e/90)+13}">${e}°</text>`;
+ for(const[t,a]of[['N',0],['E',90],['S',180],['W',270]]){const r=a*Math.PI/180;o+=`<text class="k" x="${c+(R+12)*Math.sin(r)}" y="${m-(R+12)*Math.cos(r)+4}" text-anchor="middle">${t}</text>`}
+ const none=old&&!oldSats,seen=none?[]:sats.filter(s=>s.el!=null&&s.az!=null);
+ const put=[];seen.sort((a,b)=>b.db-a.db);
+ for(const s of seen){const r=R*(1-s.el/90),a=s.az*Math.PI/180,x=c+r*Math.sin(a),y=m-r*Math.cos(a),good=s.db>=lim,room=!put.some(p=>Math.abs(p[0]-x)<28&&Math.abs(p[1]-y)<13);if(room)put.push([x,y]);
+  o+=`<g><title>${esc(s.name)}: ${s.db||'no signal'}${s.db?' dB-Hz':''}, ${s.el}° up</title><circle cx="${x}" cy="${y}" r="8" fill="${good?'var(--blue)':'var(--bg)'}" stroke="${s.db?'var(--blue)':'var(--dim)'}" stroke-width="2"/>${room?`<text class="k" x="${x}" y="${y-12}" text-anchor="middle">${esc(({GPS:"G",Galileo:"E",BeiDou:"B",GLONASS:"R",QZSS:"Q",SBAS:"S"})[s.name.split(" ")[0]]||"")+esc(s.name.split(" ")[1])}</text>`:''}</g>`}
+ if(!seen.length)o+=`<text x="${c}" y="${m}" text-anchor="middle">${none?'Not recorded for this period':'No satellites placed yet'}</text>`;
+ el.innerHTML=o}
+function bars(){
+ const el=$('bars'),W=el.clientWidth,L=92,lim=+$('db').value,none=old&&!oldSats,d=none?[]:sats.filter(s=>s.db).sort((a,b)=>b.db-a.db),h=26,H=Math.max(1,d.length)*h+26;el.style.height=H+'px';
+ const X=v=>L+v/55*(W-L-34);let o='';
+ d.forEach((s,i)=>{o+=`<text class="k" x="${L-8}" y="${i*h+16}" text-anchor="end">${esc(s.name)}</text><rect x="${L}" y="${i*h+4}" width="${X(s.db)-L}" height="16" rx="3" fill="var(--blue)" opacity="${s.db>=lim?1:.45}"/><text class="k" x="${X(s.db)+6}" y="${i*h+16}">${s.db}</text>`});
+ if(d.length)o+=`<line x1="${X(lim)}" x2="${X(lim)}" y1="0" y2="${H-20}" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="${X(lim)}" y="${H-5}" text-anchor="middle">good above ${lim}</text>`;
+ else o=`<text x="4" y="18">${none?'Not recorded for this period':'No satellites heard'}</text>`;
+ el.innerHTML=o}
+const SER=[[ALT,'Altitude (m)',1],[SPD,'Speed (m/s)',2],[HDOP,'HDOP (lower is better)',1],[USED,'Satellites used',0],[HEAD,'Heading (°)',0]];
+let tx=null;
+function time(rows){
+ const el=$('time'),W=el.clientWidth,use=SER.filter(s=>rows.some(r=>r[s[0]]!=null)),h=84;el.style.height=use.length*h+18+'px';tx=null;
+ if(rows.length<2){el.innerHTML='<text x="4" y="14">Waiting for readings</text>';return}
+ const t0=rows[0][T],t1=rows[rows.length-1][T],X=t=>(t-t0)/(t1-t0||1)*(W-44)+38;let o='';
+ use.forEach(([c,name,d],i)=>{const v=rows.map(r=>r[c]).filter(x=>x!=null);let a=v[0],b=v[0];for(const x of v){if(x<a)a=x;if(x>b)b=x}
+  if(c==SPD||c==USED||c==HDOP)a=0;if(b-a<(c==USED?1:.1)){b+=.5;if(a)a-=.5}
+  const top=i*h+22,bot=i*h+h-8,Y=x=>bot-(x-a)/(b-a)*(bot-top);let p='',pen=0;
+  for(const r of rows){if(r[c]==null){pen=0;continue}p+=(pen?'L':'M')+X(r[T]).toFixed(1)+' '+Y(r[c]).toFixed(1);pen=1}
+  o+=`<text class="k" x="38" y="${top-8}">${name}</text><line class="g" x1="38" x2="${W-6}" y1="${bot}" y2="${bot}"/><line class="g" x1="38" x2="${W-6}" y1="${top}" y2="${top}"/><text x="34" y="${top+4}" text-anchor="end">${b.toFixed(d)}</text><text x="34" y="${bot+4}" text-anchor="end">${a.toFixed(d)}</text><path class="line" d="${p}"/>`});
+ const y=use.length*h+12;o+=`<text x="38" y="${y}">${clock(t0)}</text><text x="${W-6}" y="${y}" text-anchor="end">${clock(t1)}</text><line id="cross" y1="0" y2="${use.length*h}" stroke="var(--dim)" visibility="hidden"/>`;
+ el.innerHTML=o;tx={rows,X,W,t0,t1}}
+function draw(){
+ const d=all(),rows=select(),last=rows[rows.length-1];
+ $('at').max=Math.max(1,d.length-1);if(follow)$('at').value=$('at').max;
+ $('o-win').value=['30 s','1 min','2 min','5 min','10 min','30 min','1 hour','everything'][$('win').value];
+ $('o-at').value=follow||!last?'latest':clock(last[T]);$('o-smooth').value=$('smooth').value==1?'off':`${$('smooth').value} readings`;
+ $('o-hdop').value=$('hdop').value>=20?'show all':$('hdop').value;$('o-db').value=$('db').value+' dB-Hz';
+ $('live').textContent=old?'Back to live':frozen||!follow?'Go live':'Pause';$('play').textContent=timer?'Stop':'Replay';
+ if(HOSTED){$('live').hidden=!old&&follow;$('live').textContent='Show everything'}
+ $('status').textContent=HOSTED&&!trouble?(saved?`Saved copy, not live. Readings up to ${new Date(saved*1000).toLocaleString([],{dateStyle:'medium',timeStyle:'short'})}.`:'Loading the readings…'):old?'Showing a saved log':(trouble?'⚠ '+trouble:frozen||!follow?'⏸ Not live: showing an earlier moment':!last?'Waiting for the first reading':last[LAT]==null?`Live. No position yet: ${last[USED]} satellites in use, at least 4 needed`:'● Live, position found');
+ const r=last||[];$('tiles').innerHTML=[['Latitude',f(r[LAT],6)],['Longitude',f(r[LON],6)],['Satellites used',r[USED]??'–'],['HDOP',f(r[HDOP],1)],['Altitude',f(r[ALT],1,' m')],['Speed',f(r[SPD],2,' m/s')],['Board heading',f(r[HEAD],0,'°')],['Time',r[T]?clock(r[T]):'–']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+ if(hover!='track')track(rows);if(hover!='time')time(rows);sky();bars();
+ $('table').innerHTML='<tr><th>Time<th>Lat<th>Lon<th>Alt (m)<th>Speed<th>Used<th>HDOP<th>Heading'+rows.slice(-15).reverse().map(r=>`<tr><td>${clock(r[T])}<td>${f(r[LAT],6)}<td>${f(r[LON],6)}<td>${f(r[ALT],1)}<td>${f(r[SPD],2)}<td>${r[USED]}<td>${f(r[HDOP],1)}<td>${f(r[HEAD],0)}`).join('')}
+async function open_saved(){
+ try{const r=await fetch('readings.json');if(!r.ok)throw 0;const j=await r.json();live=j.rows;sats=j.sats;places=j.places;saved=j.saved}
+ catch{trouble='The saved readings could not be loaded. Reload the page.'}
+ $('source').options[0].textContent='All readings';places.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;$('source').append(o)});
+ const has=places.map(p=>({p,d:live.filter(r=>r[T]>=p.from&&r[T]<=p.to&&r[LAT]!=null)})).filter(x=>x.d.length);
+ $('places').hidden=!has.length;$('compare').innerHTML='<tr><th>Place<th>Satellites<th>HDOP<th>Spread'+has.map(({p,d})=>{const a=mean(d.map(r=>r[LAT])),b=mean(d.map(r=>r[LON])),s=Math.sqrt(mean(d.map(r=>{const q=metres(r[LAT],r[LON],a,b);return q[0]**2+q[1]**2})));return`<tr><td>${esc(p.name)}<td>${mean(d.map(r=>r[USED])).toFixed(0)}<td>${mean(d.map(r=>r[HDOP]??0)).toFixed(1)}<td><b>${s.toFixed(s<1?2:1)} m</b>`}).join('');
+ if(places.length)pick(places.length-1);else draw()}
+function pick(i){const p=places[i];$('source').value=i;old=live.filter(r=>r[T]>=p.from&&r[T]<=p.to);oldSats=p.sats;draw()}
+async function poll(){
+ try{const j=await(await fetch(`/live?run=${run}&n=${live.length}`)).json();
+  if(j.run!=run){live=[];run=j.run}live.length=j.start;for(const r of j.rows)live.push(r);sats=j.sats;const t=trouble;trouble=j.trouble;
+  if(j.rows.length||t!=trouble)draw()}
+ catch{trouble='The dashboard program has stopped. Run python3 dashboard.py again.';draw()}
+ setTimeout(poll,500)}
+function stop(){clearInterval(timer);timer=0}
+$('live').onclick=()=>{stop();if(old){old=null;$('source').value='';frozen=null;follow=true}else if(frozen||!follow){frozen=null;follow=true}else frozen=live.slice();draw()};
+$('play').onclick=()=>{if(timer){stop();return draw()}const d=all();follow=false;let i=Math.max(0,d.length-select().length);$('at').value=i;
+ timer=setInterval(()=>{const n=all().length;i+=Math.max(1,Math.round(n/300));if(i>=n-1){stop();follow=!frozen||!!old;i=n-1}$('at').value=i;draw()},100);draw()};
+$('at').oninput=()=>{stop();follow=+$('at').value>=+$('at').max;draw()};
+for(const i of['win','smooth','hdop','db']){$(i).oninput=()=>{try{localStorage['gps-'+i]=$(i).value}catch{}draw()};try{if(localStorage['gps-'+i])$(i).value=localStorage['gps-'+i]}catch{}}
+$('source').onchange=async e=>{stop();frozen=null;follow=true;const v=e.target.value;oldSats=false;if(HOSTED){if(v==='')old=null;else return pick(+v);return draw()}try{old=v?await(await fetch('/log?name='+encodeURIComponent(v))).json():null}catch{old=null}draw()};
+if(!HOSTED)fetch('/logs').then(r=>r.json()).then(l=>{for(const n of l){const o=document.createElement('option');o.value=n;o.textContent='Log '+n.slice(8,-4).replace(/(....)(..)(..)_(..)(..)(..)/,'$1-$2-$3 $4:$5');$('source').append(o)}}).catch(()=>{});
+
+// ---------- compass. Each reading: [time, state, calibrated, raw xyz, field xyz, gravity xyz, heading]
+// Board directions: X = right side (E), Y = front (LD3), Z = up. Field in mG, gravity in g.
+let cn=0,mag=[],ctrouble='',sweep=null,pairs=[];
+const len=v=>Math.hypot(...v),DEG=180/Math.PI,hd=r=>r[12];
+const tiltOf=r=>{const g=r.slice(9,12);return Math.acos(Math.max(-1,Math.min(1,g[2]/len(g))))*DEG};
+const dipOf=r=>{const m=r.slice(6,9),g=r.slice(9,12);return Math.asin(Math.max(-1,Math.min(1,-(m[0]*g[0]+m[1]*g[1]+m[2]*g[2])/len(m)/len(g))))*DEG};
+const turn=(a,b)=>((a-b+540)%360)-180;              // signed difference of two headings
+const around=a=>(Math.atan2(mean(a.map(x=>Math.sin(x/DEG))),mean(a.map(x=>Math.cos(x/DEG))))*DEG+360)%360;
+const compassName=h=>['N','NE','E','SE','S','SW','W','NW'][Math.round(h/45)%8];
+// Like a phone compass: the blue mark stays at the top (the front), the ring and the red needle turn to show north.
+function dial(h,id='dial'){const el=$(id),W=el.clientWidth,H=Math.min(W,290),R=H/2-32,c=W/2,m=H/2+8,z=h??0;el.style.height=H+'px';let o=`<circle class="g" fill="none" cx="${c}" cy="${m}" r="${R}"/>`;
+ for(let a=0;a<360;a+=10){const s=Math.sin((a-z)/DEG),k=-Math.cos((a-z)/DEG),l=a%90?a%30?5:9:13;o+=`<line x1="${c+R*s}" y1="${m+R*k}" x2="${c+(R-l)*s}" y2="${m+(R-l)*k}" stroke="var(--dim)"/>`;if(a%30==0)o+=`<text class="${a%90?'':'k'}" x="${c+(R-23)*s}" y="${m+(R-23)*k+4}" text-anchor="middle"${a?'':' style="fill:var(--north);font-weight:700"'}>${a%90?a:'NESW'[a/90]}</text>`}
+ if(h!=null)o+=`<g transform="rotate(${-h} ${c} ${m})"><path d="M${c} ${m-R+36}l9 ${R-72}h-18Z" fill="var(--north)"/><path d="M${c} ${m+R-36}l9 ${72-R}h-18Z" fill="var(--grid)"/></g><path d="M${c} ${m-R+3}l-9 -17h18Z" fill="var(--blue)"/><text class="k big" x="${c}" y="${m+10}" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:7px">${Math.round(h)%360}°</text><text class="k" x="${c}" y="${m-R-19}" text-anchor="middle">heading ${Math.round(h)%360}° ${compassName(h)}</text>`;
+ el.innerHTML=o}
+function level(r){const el=$('level'),W=el.clientWidth,H=Math.min(W,270),R=H/2-20,c=W/2,m=H/2;el.style.height=H+'px';let o='';
+ for(const a of[15,30,60,90])o+=`<circle class="g" fill="none" cx="${c}" cy="${m}" r="${R*a/90}"/><text x="${c+3}" y="${m-R*a/90+12}">${a}°</text>`;
+ o+=`<line class="g" x1="${c-R}" x2="${c+R}" y1="${m}" y2="${m}"/><line class="g" x1="${c}" x2="${c}" y1="${m-R}" y2="${m+R}"/><text class="k" x="${c}" y="${m-R-7}" text-anchor="middle">front (LD3) up</text>`;
+ if(r){const t=tiltOf(r),h=Math.hypot(r[9],r[10])||1,k=R*Math.min(t,90)/90;o+=`<circle cx="${c+k*r[9]/h}" cy="${m-k*r[10]/h}" r="9" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`;
+  const g=len(r.slice(9,12)),s=(v,a,b)=>`${Math.abs(v).toFixed(0)}° ${v>=0?a:b}`;$('tilttext').textContent=t>90?'Upside down.':`Tilted ${t.toFixed(0)}°: front ${s(Math.asin(r[10]/g)*DEG,'up','down')}, right side ${s(Math.asin(r[9]/g)*DEG,'up','down')}.`}
+ el.innerHTML=o}
+function field(){const el=$('field'),W=el.clientWidth,H=Math.min(W,270),R=H/2-20,c=W/2,m=H/2,flat=mag.filter(r=>tiltOf(r)<12);el.style.height=H+'px';
+ const rs=flat.map(r=>Math.hypot(r[6],r[7])),q=rs.length?mean(rs):0,top=Math.max(400,...rs)*1.1,k=R/top;
+ let o=`<line class="g" x1="${c-R}" x2="${c+R}" y1="${m}" y2="${m}"/><line class="g" x1="${c}" x2="${c}" y1="${m-R}" y2="${m+R}"/><path d="M${c-6} ${m}h12M${c} ${m-6}v12" stroke="var(--ink)" stroke-width="2"/>`;
+ if(q)o+=`<circle fill="none" stroke="var(--dim)" stroke-dasharray="5 4" cx="${c}" cy="${m}" r="${q*k}"/>`;
+ o+=`<path fill="var(--blue)" opacity=".55" d="${flat.map(r=>`M${(c+r[6]*k-2).toFixed(1)} ${(m-r[7]*k).toFixed(1)}a2 2 0 1 0 4 0a2 2 0 1 0-4 0`).join('')}"/>`;
+ const l=flat[flat.length-1];if(l&&l===mag[mag.length-1])o+=`<circle cx="${c+l[6]*k}" cy="${m-l[7]*k}" r="7" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`;
+ const seen=new Set(flat.map(r=>Math.floor(hd(r)/30))).size;o+=`<text x="${c}" y="${H-4}" text-anchor="middle">${flat.length?`turned through ${seen} of 12 sectors in 2 minutes`:'hold the board flat'}</text>`;
+ el.innerHTML=o}
+function ctime(){const el=$('ctime'),W=el.clientWidth,h=76,t1=mag[mag.length-1][0],d=mag.filter(r=>r[0]>t1-60),X=t=>38+(t-t1+60)/60*(W-44);
+ const S=[['Heading (°)',hd,0,360],['Tilt (°)',tiltOf,0,90],['Field strength (mG)',r=>len(r.slice(6,9)),0,700],['Dip of the field below level (°)',dipOf,-90,90]];el.style.height=S.length*h+18+'px';
+ let o='';S.forEach(([n,g,a,b],i)=>{const top=i*h+20,bot=i*h+h-6,Y=v=>bot-(Math.max(a,Math.min(b,v))-a)/(b-a)*(bot-top);let p='',was=null;for(const r of d){const v=g(r);p+=(was==null||n[0]=='H'&&Math.abs(v-was)>180?'M':'L')+X(r[0]).toFixed(1)+' '+Y(v).toFixed(1);was=v}
+  o+=`<text class="k" x="38" y="${top-7}">${n}: now ${was.toFixed(0)}</text><line class="g" x1="38" x2="${W-6}" y1="${top}" y2="${top}"/><line class="g" x1="38" x2="${W-6}" y1="${bot}" y2="${bot}"/><text x="34" y="${top+4}" text-anchor="end">${b}</text><text x="34" y="${bot+4}" text-anchor="end">${a}</text><path class="line" d="${p}"/>`});
+ const y=S.length*h+12;o+=`<text x="38" y="${y}">60 s ago</text><text x="${W-6}" y="${y}" text-anchor="end">now</text>`;el.innerHTML=o}
+function drawCompass(){if($('which').value=='mod')return drawModule();const r=mag[mag.length-1],ok=r&&!ctrouble;
+ if(!ok){const g=live[live.length-1];dial(g&&!trouble?g[HEAD]:null);$('cstate').textContent='⚠ '+(ctrouble||'Waiting for the compass');return}
+ dial(r[1]==2?null:hd(r));level(r);field();ctime();
+ if(r[1]==1){sweep=sweep||[[1e9,-1e9],[1e9,-1e9],[1e9,-1e9]]}else sweep=null;
+ if(sweep)for(const q of mag.slice(-40))if(q[1]==1)for(let i=0;i<3;i++){sweep[i][0]=Math.min(sweep[i][0],q[3+i]);sweep[i][1]=Math.max(sweep[i][1],q[3+i])}
+ $('cstate').textContent=r[1]==2?'⚠ The compass chip is not answering':sweep?'Calibrating, turn and tilt the board: '+['X','Y','Z'].map((n,i)=>`${n} ${Math.min(100,Math.round((sweep[i][1]-sweep[i][0])/[600,600,400][i]*100))}%`).join(', '):r[2]?'● Live, calibrated':'● Live, using the starting calibration'}
+function drawPairs(){$('verdict').textContent=pairs.length?`Average difference ${mean(pairs.map(p=>Math.abs(p.d))).toFixed(1)}° over ${pairs.length} comparison${pairs.length>1?'s':''}.`:'';
+ $('pairs').innerHTML=pairs.length?'<tr><th>Phone<th>Board<th>Difference<th>Tilt'+pairs.slice().reverse().map(p=>`<tr><td>${p.phone.toFixed(0)}°<td>${p.board.toFixed(0)}°<td>${p.d>=0?'+':'−'}${Math.abs(p.d).toFixed(0)}°<td>${p.tilt.toFixed(0)}°`).join(''):'';try{localStorage['gps-pairs']=JSON.stringify(pairs)}catch{}}
+$('phone').onsubmit=e=>{e.preventDefault();const r=mag[mag.length-1],v=+$('deg').value;if(!r||ctrouble||r[1]==2){$('verdict').textContent='No live compass reading to compare with.';return}
+ const now=mag.filter(q=>q[0]>r[0]-1),b=around(now.map(hd));pairs.push({phone:v,board:b,d:turn(b,v),tilt:tiltOf(r)});pairs=pairs.slice(-20);$('deg').value='';drawPairs()};
+$('clear').onclick=()=>{pairs=[];drawPairs()};
+// ---------- the GPS module's own compass. Each reading: [time, x, y, z] in mG, in the chip's own directions.
+// Flat turn: x = a + R cos t, y = b + R sin t. (a, b) comes from magnets and iron nearby, R is the Earth's level field.
+let mn=0,mod=[],mtrouble='',chip='',test=null,circle=null;
+try{circle=JSON.parse(localStorage['gps-module-circle']||'null')}catch{}
+function fitCircle(p){const mx=mean(p.map(r=>r[1])),my=mean(p.map(r=>r[2]));let uu=0,uv=0,vv=0,uw=0,vw=0;   // least squares of u²+v² = 2au+2bv+c
+ for(const r of p){const u=r[1]-mx,v=r[2]-my,w=u*u+v*v;uu+=u*u;uv+=u*v;vv+=v*v;uw+=u*w;vw+=v*w}
+ const D=2*(uu*vv-uv*uv);if(!(D>1e-6*uu*vv))return null;const a=(uw*vv-vw*uv)/D,b=(vw*uu-uw*uv)/D,R=Math.sqrt(a*a+b*b+(uu+vv)/p.length);
+ const off=Math.sqrt(mean(p.map(r=>(Math.hypot(r[1]-mx-a,r[2]-my-b)-R)**2)));
+ return{a:mx+a,b:my+b,R,off,part:new Set(p.map(r=>Math.floor((Math.atan2(r[2]-my-b,r[1]-mx-a)+Math.PI)/(Math.PI/6)*.99999))).size}}
+// Seen from above. The Earth's field points down here, so a positive z means the chip is mounted upside down.
+const mhead=r=>(Math.atan2((r[3]>0?-1:1)*(r[2]-(circle?circle.b:0)),r[1]-(circle?circle.a:0))*DEG+360)%360;
+function runTest(){if(!test)return;const c=test.length>20?fitCircle(test):null,big=c&&c.R>80&&c.R<1500,part=big?c.part:0,secs=test.length?test[test.length-1][0]-test[0][0]:0;
+ if(part<12){if(secs>120){test=null;$('mverdict').textContent='⚠ Stopped after 2 minutes without a full turn. Check that the module itself is turning, then start again.'}else $('mverdict').textContent=`Turned through ${part} of 12 parts. Keep turning slowly.`;return}
+ test=null;const bad=c.off/c.R;if(bad<.15){circle=c;try{localStorage['gps-module-circle']=JSON.stringify(c)}catch{}}
+ $('mverdict').textContent=(bad<.15?'✓ It works: the turn drew a circle. ':'⚠ The readings changed, but not as a clean circle. Keep the module flat and away from metal, then try again. ')+`Radius ${c.R.toFixed(0)} mG, readings stray ${(bad*100).toFixed(0)}% from it, centre at (${c.a.toFixed(0)}, ${c.b.toFixed(0)}) mG.`+(bad<.15?' The direction now uses this centre.':'')}
+function drawModule(){const r=mod[mod.length-1],ok=r&&!mtrouble;runTest();$('mstart').textContent=test?'Cancel':'Start the turn test';
+ $('cstate').textContent=ok?`● Live from the GPS module (${chip})`:'⚠ '+(mtrouble||'Waiting for the compass');
+ $('mdirtext').textContent=circle?'Red needle: magnetic north. Blue mark: the chip’s front, which may not be the module’s front.':'Red needle: north. Blue mark: heading. Not reliable until you do the turn test.';
+ dial(ok?mhead(r):null,'mdial');if(!r)return;
+ {const el=$('mfield'),W=el.clientWidth,H=Math.min(W,270),c=W/2,m=H/2,pts=test||mod.slice(-1100),k=(H/2-20)/Math.max(300,...pts.map(q=>Math.hypot(q[1],q[2])),circle?Math.hypot(circle.a,circle.b)+circle.R:0),P=q=>`${(c+q[1]*k).toFixed(1)} ${(m-q[2]*k).toFixed(1)}`;el.style.height=H+'px';
+  let o=`<line class="g" x1="${c-H/2+20}" x2="${c+H/2-20}" y1="${m}" y2="${m}"/><line class="g" x1="${c}" x2="${c}" y1="20" y2="${H-20}"/>`;
+  if(circle)o+=`<circle fill="none" stroke="var(--dim)" stroke-dasharray="5 4" cx="${c+circle.a*k}" cy="${m-circle.b*k}" r="${circle.R*k}"/><path d="M${c+circle.a*k-6} ${m-circle.b*k}h12m-6 -6v12" stroke="var(--ink)" stroke-width="2"/>`;
+  o+=`<path fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" opacity=".55" d="${pts.map(q=>`M${P(q)}h0`).join('')}"/>`;
+  if(ok)o+=`<circle cx="${c+r[1]*k}" cy="${m-r[2]*k}" r="7" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`;el.innerHTML=o}
+ const el=$('mtime'),W=el.clientWidth,h=70,d=mod.filter(q=>q[0]>r[0]-60),X=t=>38+(t-r[0]+60)/60*(W-44),top=Math.max(300,...d.map(q=>Math.max(Math.abs(q[1]),Math.abs(q[2]),Math.abs(q[3])))),T1=Math.ceil(top/100)*100;let o='';el.style.height=4*h+18+'px';
+ [['X (mG)',q=>q[1],-T1,T1],['Y (mG)',q=>q[2],-T1,T1],['Z (mG)',q=>q[3],-T1,T1],['Field strength (mG)',q=>len(q.slice(1)),0,1000]].forEach(([n,g,a,b],i)=>{const t=i*h+20,z=i*h+h-6,Y=v=>z-(Math.max(a,Math.min(b,v))-a)/(b-a)*(z-t);
+  o+=`<text class="k" x="38" y="${t-7}">${n}: now ${g(r).toFixed(0)}</text><line class="g" x1="38" x2="${W-6}" y1="${t}" y2="${t}"/><line class="g" x1="38" x2="${W-6}" y1="${z}" y2="${z}"/><text x="34" y="${t+4}" text-anchor="end">${b}</text><text x="34" y="${z+4}" text-anchor="end">${a}</text><path class="line" d="${d.map((q,j)=>(j?'L':'M')+X(q[0]).toFixed(1)+' '+Y(g(q)).toFixed(1)).join('')}"/>`});
+ o+=`<text x="38" y="${4*h+12}">60 s ago</text><text x="${W-6}" y="${4*h+12}" text-anchor="end">now</text>`;el.innerHTML=o}
+$('mstart').onclick=()=>{test=test?null:[];$('mverdict').textContent='';drawModule()};
+// ---------- walk to a point
+// e, n = metres east and north from you to the target. Distance d = √(e²+n²), bearing β = atan2(e, n),
+// turn = β − heading, wrapped to −180..180. β is from true north and the compass is from magnetic north,
+// so the declination is added to the heading: true = magnetic + 1.3° (World Magnetic Model 2025, for our area, end of 2026).
+const DECL=1.3;let goal=null,done=false;try{goal=JSON.parse(localStorage['gps-goal']||'null')}catch{}
+function perDegree(lat){const s=Math.sin(lat/DEG),w=1-0.00669437999014*s*s;return[6378137/Math.sqrt(w)*Math.cos(lat/DEG)/DEG,6378137*(1-0.00669437999014)/w**1.5/DEG]}   // metres per degree of longitude, latitude (WGS84)
+const offset=(from,to)=>{const[a,b]=perDegree(from[0]);return[(to[1]-from[1])*a,(to[0]-from[0])*b]};
+const fixes=s=>{const l=live[live.length-1];return!l||trouble?[]:live.slice(-3600).filter(r=>r[T]>l[T]-s&&r[LAT]!=null)};
+const here=()=>{const r=fixes(3);return r.length?[mean(r.map(x=>x[LAT])),mean(r.map(x=>x[LON]))]:null};       // average of the last 3 seconds
+function trueHeading(){const m=$('wcomp').value=='mod',a=m?mod:mag;if(!a.length||(m?mtrouble:ctrouble)||!m&&a[a.length-1][1]==2)return null;
+ const t=a[a.length-1][0];return(around(a.filter(r=>r[0]>t-.5).map(m?mhead:hd))+DECL+360)%360}
+function setGoal(g){goal=g;done=false;try{g?localStorage['gps-goal']=JSON.stringify(g):localStorage.removeItem('gps-goal')}catch{}drawWalk()}
+const noFix=()=>{$('wnote').textContent='No GPS position right now, so the target cannot be set.'};
+$('wform').onsubmit=e=>{e.preventDefault();const p=here();if(!p)return noFix();const[a,b]=perDegree(p[0]);setGoal({at:[p[0]+$('wn').value/b,p[1]+$('we').value/a],from:p,t:live[live.length-1][T]})};
+$('whereiam').onclick=()=>{const r=fixes(10);if(!r.length)return noFix();const p=[mean(r.map(x=>x[LAT])),mean(r.map(x=>x[LON]))];setGoal({at:p,from:p,t:live[live.length-1][T],spot:true})};
+$('wclear').onclick=()=>setGoal(null);
+function drawWalk(){const R=+$('wr').value;$('o-wr').value=R+' m';const p=here(),h=trueHeading(),A=$('warrow'),M=$('wmap');
+ if(!goal){$('wsay').textContent='Set a target to start';$('wnote').textContent=$('wnums').textContent=A.innerHTML=M.innerHTML='';return}
+ if(!p){$('wsay').textContent='⚠ No GPS position';$('wnote').textContent='Stop and wait: the numbers would be out of date.';$('wnums').textContent=A.innerHTML='';return}
+ const[e,n]=offset(p,goal.at),d=Math.hypot(e,n),b=(Math.atan2(e,n)*DEG+360)%360,q=h==null?null:turn(b,h);
+ done=d<(done?R+1.5:R);                                      // 1.5 m extra to leave again, so it does not flicker
+ $('wsay').textContent=done?(goal.spot&&live[live.length-1][T]-goal.t<15?'Spot marked. Now walk away.':'✓ You have arrived'):(q==null?'':Math.abs(q)<10?'Straight ahead, ':Math.abs(q)>150?'Turn around, ':`Turn ${q>0?'right':'left'} ${Math.abs(q).toFixed(0)}°, `)+`${d.toFixed(0)} m to go`;
+ const w=fixes(6),far=w.length>3?offset([w[0][LAT],w[0][LON]],[w[w.length-1][LAT],w[w.length-1][LON]]):[0,0],course=Math.hypot(...far)>4?(Math.atan2(...far)*DEG+360)%360:null;
+ $('wnote').textContent=q==null?'⚠ No heading from this compass, so only the distance is shown.':$('wcomp').value=='mod'&&!circle?'⚠ Do the turn test first, or this compass can point you the wrong way.':course==null?'Hold the board flat with its front ahead of you, away from the laptop.':`GPS says you are walking toward ${course.toFixed(0)}°. The compass says ${h.toFixed(0)}°.`;
+ $('wnums').textContent=`e = ${e.toFixed(1)} m, n = ${n.toFixed(1)} m, d = ${d.toFixed(1)} m, β = ${b.toFixed(0)}°`+(h==null?'':`, heading ${h.toFixed(0)}° true, turn ${q>=0?'+':'−'}${Math.abs(q).toFixed(0)}°`);
+ {const W=A.clientWidth,H=Math.min(W,250),c=W/2,m=H/2,r=H/2-24;A.style.height=H+'px';A.innerHTML=`<circle class="g" fill="none" cx="${c}" cy="${m}" r="${r}"/><path d="M${c} ${m-r+2}l-8 -15h16Z" fill="var(--blue)"/>`+(done?`<text class="k" style="font-size:60px" x="${c}" y="${m+20}" text-anchor="middle">✓</text>`:q==null?'':`<path transform="rotate(${q} ${c} ${m})" d="M${c} ${m-r+10}l34 48h-20v${r}h-28v${-r}h-20Z" fill="var(--orange)"/>`)}
+ const path=live.filter(r=>r[T]>=goal.t&&r[LAT]!=null).map(r=>offset(goal.at,[r[LAT],r[LON]])),me=[-e,-n],s0=offset(goal.at,goal.from),W=M.clientWidth,H=Math.min(W,250),big=Math.max(R*1.6,...[...path,me,s0].map(v=>Math.max(Math.abs(v[0]),Math.abs(v[1])))),k=(H/2-16)/big,X=v=>(W/2+v[0]*k).toFixed(1),Y=v=>(H/2-v[1]*k).toFixed(1);M.style.height=H+'px';
+ const bar=[1,2,5,10,20,50,100,200].filter(v=>v*k<W/3).pop()||1;
+ M.innerHTML=`<circle cx="${W/2}" cy="${H/2}" r="${R*k}" fill="none" stroke="var(--dim)" stroke-dasharray="5 4"/><path d="M${W/2-6} ${H/2}h12m-6 -6v12" stroke="var(--ink)" stroke-width="2"/><text class="k" x="${W/2+9}" y="${H/2-7}">target</text>`+(path.length?`<path class="line" d="M${path.map(v=>X(v)+' '+Y(v)).join('L')}"/>`:'')+(h==null?`<circle cx="${X(me)}" cy="${Y(me)}" r="7" fill="var(--orange)"/>`:`<path transform="translate(${X(me)} ${Y(me)}) rotate(${h})" d="M0 -13L8 9L0 4L-8 9Z" fill="var(--orange)" stroke="var(--bg)" stroke-width="2"/>`)+`<path d="M8 ${H-6}h${bar*k}" stroke="var(--ink)" stroke-width="2"/><text x="8" y="${H-11}">${bar} m</text>`}
+$('wcomp').onchange=$('wr').oninput=drawWalk;
+const showView=()=>{$('modview').hidden=$('which').value!='mod';$('boardview').hidden=!$('modview').hidden;if(!HOSTED)drawCompass()};$('which').onchange=showView;
+async function pollCompass(){try{const[j,k]=await Promise.all(['/compass?n='+cn,'/module?n='+mn].map(async u=>(await fetch(u)).json()));if(k.n<mn)mod=[];mn=k.n;mod.push(...k.rows);if(test)test.push(...k.rows);mod=mod.slice(-2400);mtrouble=k.trouble;chip=k.chip;if(j.n<cn)mag=[];cn=j.n;mag.push(...j.rows);mag=mag.slice(-2400);ctrouble=j.trouble}catch{ctrouble=mtrouble='The dashboard program has stopped.'}drawCompass();setTimeout(pollCompass,100)}
+if(HOSTED)$('walk').hidden=$('compass').hidden=$('gpshead').hidden=true;else{try{pairs=JSON.parse(localStorage['gps-pairs']||'[]')}catch{}drawPairs();showView();pollCompass();drawWalk();setInterval(drawWalk,200)}
+const tip=$('tip');function say(e,s){tip.textContent=s;tip.style.display='block';tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-6)+'px';tip.style.top=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-6)+'px'}
+$('track').onpointermove=e=>{const b=$('track').getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;let q,m=900;for(const p of shown){const d=(p.x-x)**2+(p.y-y)**2;if(d<m){m=d;q=p}}hover=q?'track':null;q?say(e,`${clock(q.r[T])}\n${q.e.toFixed(1)} m east, ${q.n.toFixed(1)} m north\nHDOP ${f(q.r[HDOP],1)}, ${q.r[USED]} satellites`):tip.style.display='none'};
+$('time').onpointermove=e=>{if(!tx)return;hover='time';const x=e.clientX-$('time').getBoundingClientRect().left,t=tx.t0+(x-38)/(tx.W-44)*(tx.t1-tx.t0);let r=tx.rows[0];for(const q of tx.rows)if(Math.abs(q[T]-t)<Math.abs(r[T]-t))r=q;
+ const c=$('cross');c.setAttribute('x1',tx.X(r[T]));c.setAttribute('x2',tx.X(r[T]));c.setAttribute('visibility','visible');say(e,clock(r[T])+SER.filter(s=>r[s[0]]!=null).map(s=>`\n${s[1].replace(' (lower is better)','')}: ${r[s[0]].toFixed(s[2])}`).join(''))};
+for(const i of['track','time'])$(i).onpointerleave=()=>{hover=null;tip.style.display='none';draw()};
+new ResizeObserver(draw).observe($('controls'));HOSTED?open_saved():poll();
+}
+</script></body></html>
